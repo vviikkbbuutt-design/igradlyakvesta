@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Охота за шифром СЮРПРИЗ</title>
+  <style>
+    :root{--bg:#0e1027;--card:#15183a;--ink:#f6f7fb;--mut:#a7acce;--pri1:#a778ff;--pri2:#ff7ab6}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial;background:radial-gradient(1200px at 50% -100px,#242760 0%,var(--bg) 60%);color:var(--ink)}
+    .wrap{min-height:100svh;display:flex;align-items:center;justify-content:center;padding:20px}
+    .card{width:min(860px,100%);background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(8px);border-radius:20px;box-shadow:0 10px 40px rgba(0,0,0,.35);overflow:hidden}
+    header{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+    header h1{font-size:18px;margin:0}
+    .progress{margin-left:auto;height:8px;width:42%;background:#1b1e44;border-radius:999px;overflow:hidden}
+    .progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pri1),var(--pri2))}
+    .pill{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;background:#1b1e40;border:1px solid rgba(255,255,255,.1);border-radius:999px;color:var(--mut);font-size:13px}
+
+    main{padding:16px;display:grid;gap:16px}
+    .screen{display:none}
+    .screen.active{display:block}
+    .title{font-size:24px;font-weight:800;margin:2px 0 4px}
+    .lead{color:var(--mut);font-size:15px;line-height:1.55}
+    .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+    button{background:linear-gradient(180deg,#262951,#1c1f46);color:var(--ink);border:1px solid rgba(255,255,255,.12);padding:12px 16px;border-radius:12px;font-size:15px;cursor:pointer}
+    button.primary{background:linear-gradient(90deg,var(--pri1),var(--pri2));border:none;color:#0c0d1c}
+
+    .stage{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:14px}
+
+    /* Буквы слоты */
+    .slots{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+    .slot{width:54px;height:54px;border-radius:12px;background:#11122d;border:1px dashed rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:24px;color:#9aa0cc}
+
+    /* Игра 1 лабиринт */
+    .mazeWrap{display:grid;gap:12px;justify-items:center}
+    canvas{background:#0d0f25;border-radius:12px;border:1px solid rgba(255,255,255,.1)}
+    .arrows{display:grid;grid-template-columns:repeat(3,64px);gap:8px}
+    .arrows button{width:64px;height:48px}
+
+    /* Игра 2 аудио */
+    .audioWrap{display:grid;gap:10px}
+    .melBtns{display:flex;gap:10px;flex-wrap:wrap}
+
+    /* Игра 3 цвет */
+    .colorWrap{display:grid;gap:12px}
+    .colorRow{display:flex;gap:12px;align-items:center;justify-content:center}
+    .chip{width:70px;height:70px;border-radius:12px;border:1px solid rgba(255,255,255,.15)}
+    .sliders{display:grid;gap:10px}
+    .sliders label{display:grid;grid-template-columns:40px 1fr;gap:8px;align-items:center}
+    input[type=range]{width:100%}
+
+    .endcard{display:grid;gap:14px;place-items:center;text-align:center}
+    .heart{width:90px;height:90px;border-radius:50%;background:radial-gradient(120px at 70% 30%,#ffd1e6,#ff7ab6);position:relative}
+    .heart:before,.heart:after{content:"";position:absolute;width:90px;height:90px;border-radius:50%;background:inherit}
+    .heart:before{left:-45px}
+    .heart:after{top:-45px}
+    .heart{transform:rotate(45deg)}
+
+    @media (max-width:480px){
+      .slot{width:48px;height:48px}
+      .arrows{grid-template-columns:repeat(3,54px)}
+      .arrows button{width:54px;height:44px}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <header>
+        <h1>Охота за шифром</h1>
+        <div class="pill" id="status">Подготовка</div>
+        <div class="progress"><i id="bar"></i></div>
+      </header>
+      <main>
+        <!-- Старт -->
+        <section class="screen active" id="s0">
+          <div class="title">СЮРПРИЗ</div>
+          <p class="lead">Игра для двоих на одном телефоне. Буквы спрятаны в трех сценах. Лабиринт. аудио. цвет. После успеха буквы откроются в слотах. Когда слово собрано появится финал.</p>
+          <div class="stage">
+            <div class="slots" id="globalSlots"></div>
+          </div>
+          <div class="btns">
+            <button class="primary" onclick="nextScreen()">Начать</button>
+            <button onclick="openRules()">Правила</button>
+          </div>
+        </section>
+
+        <!-- Правила -->
+        <section class="screen" id="rules">
+          <div class="title">Как играть</div>
+          <ul class="lead">
+            <li>Держим телефон вдвоем.</li>
+            <li>Читаем вслух и решаем вместе.</li>
+            <li>После успеха открываются буквы.</li>
+          </ul>
+          <div class="btns"><button class="primary" onclick="backFromRules()">Понятно</button></div>
+        </section>
+
+        <!-- Сцена 1 Лабиринт раскрывает СЮ -->
+        <section class="screen" id="s1">
+          <div class="title">Лабиринт</div>
+          <p class="lead">Доведите шар от старта до выхода. Можно свайпами или стрелками. За успех откроются буквы С и Ю</p>
+          <div class="stage mazeWrap">
+            <canvas id="maze" width="300" height="300"></canvas>
+            <div class="arrows">
+              <span></span><button onclick="move(0,-1)">▲</button><span></span>
+              <button onclick="move(-1,0)">◀</button><button onclick="move(0,1)">▼</button><button onclick="move(1,0)">▶</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Сцена 2 Аудио угадай. раскрывает РП -->
+        <section class="screen" id="s2">
+          <div class="title">Угадай мелодию</div>
+          <p class="lead">Сначала прозвучит образец. Потом три варианта. Выберите тот что совпадает</p>
+          <div class="stage audioWrap">
+            <div class="btns">
+              <button class="primary" onclick="playSample()">Образец</button>
+            </div>
+            <div class="melBtns">
+              <button onclick="playCandidate(0)">Вариант А</button>
+              <button onclick="playCandidate(1)">Вариант Б</button>
+              <button onclick="playCandidate(2)">Вариант В</button>
+            </div>
+            <div class="btns">
+              <button class="primary" onclick="checkMelody()">Ответ</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Сцена 3 Подбор цвета. раскрывает РИЗ -->
+        <section class="screen" id="s3">
+          <div class="title">Подбор цвета</div>
+          <p class="lead">Повторите целевой цвет с помощью ползунков. Допуск небольшой. При успехе раскроются последние буквы</p>
+          <div class="stage colorWrap">
+            <div class="colorRow">
+              <div>
+                <div class="lead">Цель</div>
+                <div class="chip" id="chipTarget"></div>
+              </div>
+              <div>
+                <div class="lead">Ваш</div>
+                <div class="chip" id="chipCurrent"></div>
+              </div>
+            </div>
+            <div class="sliders">
+              <label><span>R</span><input type="range" min="0" max="255" value="0" id="r"></label>
+              <label><span>G</span><input type="range" min="0" max="255" value="0" id="g"></label>
+              <label><span>B</span><input type="range" min="0" max="255" value="0" id="b"></label>
+            </div>
+            <div class="lead" id="delta">Отклонение 0</div>
+          </div>
+        </section>
+
+        <!-- Финал -->
+        <section class="screen" id="s4">
+          <div class="endcard">
+            <div class="heart"></div>
+            <h2>Сюрприз открыт</h2>
+            <p class="lead">Вы нашли все буквы. Слово готово. Снизу открытка. Можно заменить своим текстом</p>
+            <div class="stage" style="max-width:560px">
+              <p><strong>Для нас двоих</strong></p>
+              <p id="msg">Спасибо что мы вместе. Сегодня дата для памяти. У меня есть подарок. Открой рядом</p>
+              <p><strong>Сегодня:</strong> <span id="date"></span></p>
+            </div>
+            <div class="btns"><button onclick="restart()">Снова</button></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // Слово
+    const WORD = [..."СЮРПРИЗ"]; // 7 букв
+    const globalSlots = document.getElementById('globalSlots');
+    function drawGlobalSlots(){ globalSlots.innerHTML=''; WORD.forEach(()=>{const s=document.createElement('div'); s.className='slot'; s.textContent=''; globalSlots.appendChild(s)}) }
+
+    // Роутер
+    const screens=["s0","s1","s2","s3","s4"]; let step=0; const bar=document.getElementById('bar');
+    function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); updateBar()}
+    function nextScreen(){ step++; show(screens[step]); if(step===1) initMaze(); if(step===2) initAudio(); if(step===3) initColor(); if(step===4) finishCard() }
+    function updateBar(){ bar.style.width=(step*25)+"%"; document.getElementById('status').textContent= step<4?`Сцена ${step} из 3`:"Финал" }
+    function openRules(){show('rules')} function backFromRules(){show('s0')}
+
+    // Открытие букв в слотах по индексам
+    function revealLetters(indexes){ const slots=[...globalSlots.children]; indexes.forEach((i)=>{slots[i].textContent=WORD[i]}) }
+
+    // Сцена 1 Лабиринт
+    const cv=document.getElementById('maze'); const ctx=cv.getContext('2d');
+    const size=9; const cell= Math.floor(cv.width/size);
+    // 1 стена 0 путь. S старт E выход
+    const M=[
+      ['S',0,1,0,0,0,1,0,0],
+      [1,0,1,0,1,0,1,0,1],
+      [0,0,0,0,1,0,0,0,1],
+      [0,1,1,0,0,0,1,0,0],
+      [0,0,0,1,1,0,1,1,0],
+      [1,1,0,0,0,0,0,1,0],
+      [0,0,0,1,1,1,0,0,0],
+      [1,0,0,0,0,0,1,0,'E'],
+      [0,0,1,1,1,0,0,0,0]
+    ];
+    let pos={x:0,y:0}; let exit={x:8,y:7};
+    function drawMaze(){ ctx.clearRect(0,0,cv.width,cv.height); for(let y=0;y<size;y++){ for(let x=0;x<size;x++){ const v=M[y][x]; ctx.fillStyle = (v===1)?"#1c204f":"#0f1339"; if(v==='E') ctx.fillStyle="#133d1c"; if(v==='S') ctx.fillStyle="#2b1b3d"; ctx.fillRect(x*cell,y*cell,cell-1,cell-1) } }
+      // игрок
+      ctx.fillStyle="#ffd166"; ctx.beginPath(); ctx.arc(pos.x*cell+cell/2,pos.y*cell+cell/2,cell*0.3,0,Math.PI*2); ctx.fill(); }
+    function move(dx,dy){ const nx=pos.x+dx, ny=pos.y+dy; if(nx<0||ny<0||nx>=size||ny>=size) return; if(M[ny][nx]!==1){ pos={x:nx,y:ny}; drawMaze(); if(nx===exit.x&&ny===exit.y){ setTimeout(()=>{ alert('Отлично. Буквы С и Ю открыты'); revealLetters([0,1]); nextScreen(); },250) } } }
+    function initMaze(){ // найти S и E
+      for(let y=0;y<size;y++){ for(let x=0;x<size;x++){ if(M[y][x]==='S'){pos={x:x,y:y}} if(M[y][x]==='E'){exit={x:x,y:y}} } }
+      drawMaze();
+      // свайпы
+      let sx=0,sy=0; cv.addEventListener('touchstart',e=>{sx=e.touches[0].clientX; sy=e.touches[0].clientY},{passive:true});
+      cv.addEventListener('touchend',e=>{const dx=(e.changedTouches[0].clientX-sx); const dy=(e.changedTouches[0].clientY-sy); if(Math.abs(dx)>Math.abs(dy)){ move(dx>0?1:-1,0) } else { move(0,dy>0?1:-1) }},{passive:true});
+    }
+
+    // Сцена 2 Аудио
+    let audioCtx, sampleSeq=[], candidates=[], correctIdx=0, chosenIdx=null;
+    const scales=[[261.63,293.66,329.63,392.00],[220.00,246.94,277.18,329.63],[329.63,349.23,392.00,523.25]];
+    function seqRand(){ const s=scales[Math.floor(Math.random()*scales.length)]; const pat=[0,1,2,1].map(i=> s[(i+Math.floor(Math.random()*2))%s.length]); return pat }
+    function playNotes(notes){ if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); let t=audioCtx.currentTime; notes.forEach((f,i)=>{ const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='sine'; o.frequency.value=f; o.connect(g); g.connect(audioCtx.destination); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(0.3,t+0.01); g.gain.linearRampToValueAtTime(0.0,t+0.28); o.start(t); o.stop(t+0.3); t+=0.32 }) }
+    function initAudio(){ sampleSeq=seqRand(); const d1=seqRand(); const d2=seqRand(); candidates=[sampleSeq,d1,d2]; // перемешаем
+      correctIdx=Math.floor(Math.random()*3); const tmp=candidates[0]; candidates[0]=candidates[correctIdx]; candidates[correctIdx]=tmp; chosenIdx=null; }
+    function playSample(){ playNotes(sampleSeq) }
+    function playCandidate(i){ playNotes(candidates[i]); chosenIdx=i }
+    function checkMelody(){ if(chosenIdx===null){ alert('Сначала выберите вариант'); return } if(candidates[chosenIdx].toString()===sampleSeq.toString()){ alert('Верно. Буквы Р и П открыты'); revealLetters([2,3]); nextScreen(); } else { alert('Похоже мимо. Можно попробовать снова. Жмите образец и варианты') } }
+
+    // Сцена 3 Цвет
+    let target=[0,0,0]; const rEl=document.getElementById('r'), gEl=document.getElementById('g'), bEl=document.getElementById('b');
+    const chipT=document.getElementById('chipTarget'), chipC=document.getElementById('chipCurrent'), deltaEl=document.getElementById('delta');
+    function rgb(a){ return `rgb(${a[0]},${a[1]},${a[2]})` }
+    function initColor(){ target=[ 40+Math.floor(Math.random()*180), 40+Math.floor(Math.random()*180), 40+Math.floor(Math.random()*180) ]; chipT.style.background=rgb(target); [rEl,gEl,bEl].forEach(el=> el.value=0); updateColor() }
+    function updateColor(){ const cur=[+rEl.value,+gEl.value,+bEl.value]; chipC.style.background=rgb(cur); const d=Math.abs(cur[0]-target[0])+Math.abs(cur[1]-target[1])+Math.abs(cur[2]-target[2]); deltaEl.textContent=`Отклонение ${d}`; if(d<=60){ alert('Готово. Буквы Р И З открыты'); revealLetters([4,5,6]); // проверим все буквы
+        if(isWordReady()) finishOrGo(); }
+    }
+    [rEl,gEl,bEl].forEach(el=> el.addEventListener('input',updateColor));
+
+    function isWordReady(){ const slots=[...globalSlots.children]; return slots.every(s=> s.textContent && s.textContent!==" ") }
+    function finishOrGo(){ if(step<3){ nextScreen() } else { nextScreen() } }
+
+    // Финал
+    function finishCard(){ document.getElementById('date').textContent= new Date().toLocaleDateString('ru-RU') }
+    function restart(){ step=0; drawGlobalSlots(); show('s0'); bar.style.width='0%'; }
+
+    // Запуск
+    drawGlobalSlots(); show('s0');
+  </script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Охота за шифром СЮРПРИЗ</title>
+  <style>
+    :root{--bg:#0e1027;--card:#15183a;--ink:#f6f7fb;--mut:#a7acce;--pri1:#a778ff;--pri2:#ff7ab6}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial;background:radial-gradient(1200px at 50% -100px,#242760 0%,var(--bg) 60%);color:var(--ink)}
+    .wrap{min-height:100svh;display:flex;align-items:center;justify-content:center;padding:20px}
+    .card{width:min(860px,100%);background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(8px);border-radius:20px;box-shadow:0 10px 40px rgba(0,0,0,.35);overflow:hidden}
+    header{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+    header h1{font-size:18px;margin:0}
+    .progress{margin-left:auto;height:8px;width:42%;background:#1b1e44;border-radius:999px;overflow:hidden}
+    .progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pri1),var(--pri2))}
+    .pill{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;background:#1b1e40;border:1px solid rgba(255,255,255,.1);border-radius:999px;color:var(--mut);font-size:13px}
+
+    main{padding:16px;display:grid;gap:16px}
+    .screen{display:none}
+    .screen.active{display:block}
+    .title{font-size:24px;font-weight:800;margin:2px 0 4px}
+    .lead{color:var(--mut);font-size:15px;line-height:1.55}
+    .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+    button{background:linear-gradient(180deg,#262951,#1c1f46);color:var(--ink);border:1px solid rgba(255,255,255,.12);padding:12px 16px;border-radius:12px;font-size:15px;cursor:pointer}
+    button.primary{background:linear-gradient(90deg,var(--pri1),var(--pri2));border:none;color:#0c0d1c}
+
+    .stage{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:14px}
+
+    /* Буквы слоты */
+    .slots{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+    .slot{width:54px;height:54px;border-radius:12px;background:#11122d;border:1px dashed rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:24px;color:#9aa0cc}
+
+    /* Игра 1 лабиринт */
+    .mazeWrap{display:grid;gap:12px;justify-items:center}
+    canvas{background:#0d0f25;border-radius:12px;border:1px solid rgba(255,255,255,.1)}
+    .arrows{display:grid;grid-template-columns:repeat(3,64px);gap:8px}
+    .arrows button{width:64px;height:48px}
+
+    /* Игра 2 аудио */
+    .audioWrap{display:grid;gap:10px}
+    .melBtns{display:flex;gap:10px;flex-wrap:wrap}
+
+    /* Игра 3 цвет */
+    .colorWrap{display:grid;gap:12px}
+    .colorRow{display:flex;gap:12px;align-items:center;justify-content:center}
+    .chip{width:70px;height:70px;border-radius:12px;border:1px solid rgba(255,255,255,.15)}
+    .sliders{display:grid;gap:10px}
+    .sliders label{display:grid;grid-template-columns:40px 1fr;gap:8px;align-items:center}
+    input[type=range]{width:100%}
+
+    .endcard{display:grid;gap:14px;place-items:center;text-align:center}
+    .heart{width:90px;height:90px;border-radius:50%;background:radial-gradient(120px at 70% 30%,#ffd1e6,#ff7ab6);position:relative}
+    .heart:before,.heart:after{content:"";position:absolute;width:90px;height:90px;border-radius:50%;background:inherit}
+    .heart:before{left:-45px}
+    .heart:after{top:-45px}
+    .heart{transform:rotate(45deg)}
+
+    @media (max-width:480px){
+      .slot{width:48px;height:48px}
+      .arrows{grid-template-columns:repeat(3,54px)}
+      .arrows button{width:54px;height:44px}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <header>
+        <h1>Охота за шифром</h1>
+        <div class="pill" id="status">Подготовка</div>
+        <div class="progress"><i id="bar"></i></div>
+      </header>
+      <main>
+        <!-- Старт -->
+        <section class="screen active" id="s0">
+          <div class="title">СЮРПРИЗ</div>
+          <p class="lead">Игра для двоих на одном телефоне. Буквы спрятаны в трех сценах. Лабиринт. аудио. цвет. После успеха буквы откроются в слотах. Когда слово собрано появится финал.</p>
+          <div class="stage">
+            <div class="slots" id="globalSlots"></div>
+          </div>
+          <div class="btns">
+            <button class="primary" onclick="nextScreen()">Начать</button>
+            <button onclick="openRules()">Правила</button>
+          </div>
+        </section>
+
+        <!-- Правила -->
+        <section class="screen" id="rules">
+          <div class="title">Как играть</div>
+          <ul class="lead">
+            <li>Держим телефон вдвоем.</li>
+            <li>Читаем вслух и решаем вместе.</li>
+            <li>После успеха открываются буквы.</li>
+          </ul>
+          <div class="btns"><button class="primary" onclick="backFromRules()">Понятно</button></div>
+        </section>
+
+        <!-- Сцена 1 Лабиринт раскрывает СЮ -->
+        <section class="screen" id="s1">
+          <div class="title">Лабиринт</div>
+          <p class="lead">Доведите шар от старта до выхода. Можно свайпами или стрелками. За успех откроются буквы С и Ю</p>
+          <div class="stage mazeWrap">
+            <canvas id="maze" width="300" height="300"></canvas>
+            <div class="arrows">
+              <span></span><button onclick="move(0,-1)">▲</button><span></span>
+              <button onclick="move(-1,0)">◀</button><button onclick="move(0,1)">▼</button><button onclick="move(1,0)">▶</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Сцена 2 Аудио угадай. раскрывает РП -->
+        <section class="screen" id="s2">
+          <div class="title">Угадай мелодию</div>
+          <p class="lead">Сначала прозвучит образец. Потом три варианта. Выберите тот что совпадает</p>
+          <div class="stage audioWrap">
+            <div class="btns">
+              <button class="primary" onclick="playSample()">Образец</button>
+            </div>
+            <div class="melBtns">
+              <button onclick="playCandidate(0)">Вариант А</button>
+              <button onclick="playCandidate(1)">Вариант Б</button>
+              <button onclick="playCandidate(2)">Вариант В</button>
+            </div>
+            <div class="btns">
+              <button class="primary" onclick="checkMelody()">Ответ</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Сцена 3 Подбор цвета. раскрывает РИЗ -->
+        <section class="screen" id="s3">
+          <div class="title">Подбор цвета</div>
+          <p class="lead">Повторите целевой цвет с помощью ползунков. Допуск небольшой. При успехе раскроются последние буквы</p>
+          <div class="stage colorWrap">
+            <div class="colorRow">
+              <div>
+                <div class="lead">Цель</div>
+                <div class="chip" id="chipTarget"></div>
+              </div>
+              <div>
+                <div class="lead">Ваш</div>
+                <div class="chip" id="chipCurrent"></div>
+              </div>
+            </div>
+            <div class="sliders">
+              <label><span>R</span><input type="range" min="0" max="255" value="0" id="r"></label>
+              <label><span>G</span><input type="range" min="0" max="255" value="0" id="g"></label>
+              <label><span>B</span><input type="range" min="0" max="255" value="0" id="b"></label>
+            </div>
+            <div class="lead" id="delta">Отклонение 0</div>
+          </div>
+        </section>
+
+        <!-- Финал -->
+        <section class="screen" id="s4">
+          <div class="endcard">
+            <div class="heart"></div>
+            <h2>Сюрприз открыт</h2>
+            <p class="lead">Вы нашли все буквы. Слово готово. Снизу открытка. Можно заменить своим текстом</p>
+            <div class="stage" style="max-width:560px">
+              <p><strong>Для нас двоих</strong></p>
+              <p id="msg">Спасибо что мы вместе. Сегодня дата для памяти. У меня есть подарок. Открой рядом</p>
+              <p><strong>Сегодня:</strong> <span id="date"></span></p>
+            </div>
+            <div class="btns"><button onclick="restart()">Снова</button></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // Слово
+    const WORD = [..."СЮРПРИЗ"]; // 7 букв
+    const globalSlots = document.getElementById('globalSlots');
+    function drawGlobalSlots(){ globalSlots.innerHTML=''; WORD.forEach(()=>{const s=document.createElement('div'); s.className='slot'; s.textContent=''; globalSlots.appendChild(s)}) }
+
+    // Роутер
+    const screens=["s0","s1","s2","s3","s4"]; let step=0; const bar=document.getElementById('bar');
+    function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); updateBar()}
+    function nextScreen(){ step++; show(screens[step]); if(step===1) initMaze(); if(step===2) initAudio(); if(step===3) initColor(); if(step===4) finishCard() }
+    function updateBar(){ bar.style.width=(step*25)+"%"; document.getElementById('status').textContent= step<4?`Сцена ${step} из 3`:"Финал" }
+    function openRules(){show('rules')} function backFromRules(){show('s0')}
+
+    // Открытие букв в слотах по индексам
+    function revealLetters(indexes){ const slots=[...globalSlots.children]; indexes.forEach((i)=>{slots[i].textContent=WORD[i]}) }
+
+    // Сцена 1 Лабиринт
+    const cv=document.getElementById('maze'); const ctx=cv.getContext('2d');
+    const size=9; const cell= Math.floor(cv.width/size);
+    // 1 стена 0 путь. S старт E выход
+    const M=[
+      ['S',0,1,0,0,0,1,0,0],
+      [1,0,1,0,1,0,1,0,1],
+      [0,0,0,0,1,0,0,0,1],
+      [0,1,1,0,0,0,1,0,0],
+      [0,0,0,1,1,0,1,1,0],
+      [1,1,0,0,0,0,0,1,0],
+      [0,0,0,1,1,1,0,0,0],
+      [1,0,0,0,0,0,1,0,'E'],
+      [0,0,1,1,1,0,0,0,0]
+    ];
+    let pos={x:0,y:0}; let exit={x:8,y:7};
+    function drawMaze(){ ctx.clearRect(0,0,cv.width,cv.height); for(let y=0;y<size;y++){ for(let x=0;x<size;x++){ const v=M[y][x]; ctx.fillStyle = (v===1)?"#1c204f":"#0f1339"; if(v==='E') ctx.fillStyle="#133d1c"; if(v==='S') ctx.fillStyle="#2b1b3d"; ctx.fillRect(x*cell,y*cell,cell-1,cell-1) } }
+      // игрок
+      ctx.fillStyle="#ffd166"; ctx.beginPath(); ctx.arc(pos.x*cell+cell/2,pos.y*cell+cell/2,cell*0.3,0,Math.PI*2); ctx.fill(); }
+    function move(dx,dy){ const nx=pos.x+dx, ny=pos.y+dy; if(nx<0||ny<0||nx>=size||ny>=size) return; if(M[ny][nx]!==1){ pos={x:nx,y:ny}; drawMaze(); if(nx===exit.x&&ny===exit.y){ setTimeout(()=>{ alert('Отлично. Буквы С и Ю открыты'); revealLetters([0,1]); nextScreen(); },250) } } }
+    function initMaze(){ // найти S и E
+      for(let y=0;y<size;y++){ for(let x=0;x<size;x++){ if(M[y][x]==='S'){pos={x:x,y:y}} if(M[y][x]==='E'){exit={x:x,y:y}} } }
+      drawMaze();
+      // свайпы
+      let sx=0,sy=0; cv.addEventListener('touchstart',e=>{sx=e.touches[0].clientX; sy=e.touches[0].clientY},{passive:true});
+      cv.addEventListener('touchend',e=>{const dx=(e.changedTouches[0].clientX-sx); const dy=(e.changedTouches[0].clientY-sy); if(Math.abs(dx)>Math.abs(dy)){ move(dx>0?1:-1,0) } else { move(0,dy>0?1:-1) }},{passive:true});
+    }
+
+    // Сцена 2 Аудио
+    let audioCtx, sampleSeq=[], candidates=[], correctIdx=0, chosenIdx=null;
+    const scales=[[261.63,293.66,329.63,392.00],[220.00,246.94,277.18,329.63],[329.63,349.23,392.00,523.25]];
+    function seqRand(){ const s=scales[Math.floor(Math.random()*scales.length)]; const pat=[0,1,2,1].map(i=> s[(i+Math.floor(Math.random()*2))%s.length]); return pat }
+    function playNotes(notes){ if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); let t=audioCtx.currentTime; notes.forEach((f,i)=>{ const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='sine'; o.frequency.value=f; o.connect(g); g.connect(audioCtx.destination); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(0.3,t+0.01); g.gain.linearRampToValueAtTime(0.0,t+0.28); o.start(t); o.stop(t+0.3); t+=0.32 }) }
+    function initAudio(){ sampleSeq=seqRand(); const d1=seqRand(); const d2=seqRand(); candidates=[sampleSeq,d1,d2]; // перемешаем
+      correctIdx=Math.floor(Math.random()*3); const tmp=candidates[0]; candidates[0]=candidates[correctIdx]; candidates[correctIdx]=tmp; chosenIdx=null; }
+    function playSample(){ playNotes(sampleSeq) }
+    function playCandidate(i){ playNotes(candidates[i]); chosenIdx=i }
+    function checkMelody(){ if(chosenIdx===null){ alert('Сначала выберите вариант'); return } if(candidates[chosenIdx].toString()===sampleSeq.toString()){ alert('Верно. Буквы Р и П открыты'); revealLetters([2,3]); nextScreen(); } else { alert('Похоже мимо. Можно попробовать снова. Жмите образец и варианты') } }
+
+    // Сцена 3 Цвет
+    let target=[0,0,0]; const rEl=document.getElementById('r'), gEl=document.getElementById('g'), bEl=document.getElementById('b');
+    const chipT=document.getElementById('chipTarget'), chipC=document.getElementById('chipCurrent'), deltaEl=document.getElementById('delta');
+    function rgb(a){ return `rgb(${a[0]},${a[1]},${a[2]})` }
+    function initColor(){ target=[ 40+Math.floor(Math.random()*180), 40+Math.floor(Math.random()*180), 40+Math.floor(Math.random()*180) ]; chipT.style.background=rgb(target); [rEl,gEl,bEl].forEach(el=> el.value=0); updateColor() }
+    function updateColor(){ const cur=[+rEl.value,+gEl.value,+bEl.value]; chipC.style.background=rgb(cur); const d=Math.abs(cur[0]-target[0])+Math.abs(cur[1]-target[1])+Math.abs(cur[2]-target[2]); deltaEl.textContent=`Отклонение ${d}`; if(d<=60){ alert('Готово. Буквы Р И З открыты'); revealLetters([4,5,6]); // проверим все буквы
+        if(isWordReady()) finishOrGo(); }
+    }
+    [rEl,gEl,bEl].forEach(el=> el.addEventListener('input',updateColor));
+
+    function isWordReady(){ const slots=[...globalSlots.children]; return slots.every(s=> s.textContent && s.textContent!==" ") }
+    function finishOrGo(){ if(step<3){ nextScreen() } else { nextScreen() } }
+
+    // Финал
+    function finishCard(){ document.getElementById('date').textContent= new Date().toLocaleDateString('ru-RU') }
+    function restart(){ step=0; drawGlobalSlots(); show('s0'); bar.style.width='0%'; }
+
+    // Запуск
+    drawGlobalSlots(); show('s0');
+  </script>
+</body>
+</html>
